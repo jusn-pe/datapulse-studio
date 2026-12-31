@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DataPulse Studio — CSV Cleaner &amp; Sales Analytics Dashboard</title>
+  <meta name="description" content="Client-side CSV data cleaner and sales analytics dashboard. Automatically detect duplicates, normalize currency and dates, and inspect revenue trends privately in your browser.">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- Sticky Top App Bar -->
+  <header class="app-header">
+    <div class="container header-inner">
+      <div class="brand-group">
+        <a href="#" class="brand-link" aria-label="DataPulse Studio Home">
+          <svg class="brand-logo" width="28" height="28" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+            <rect width="32" height="32" rx="8" fill="#4F46E5"/>
+            <rect x="6" y="18" width="4" height="8" rx="1.5" fill="#A5B4FC"/>
+            <rect x="12" y="13" width="4" height="13" rx="1.5" fill="#E0E7FF"/>
+            <rect x="18" y="8" width="4" height="18" rx="1.5" fill="#FFFFFF"/>
+            <circle cx="25" cy="10" r="2.5" fill="#10B981"/>
+          </svg>
+          <span class="brand-text">
+            <span class="brand-name">DataPulse Studio</span>
+            <span class="brand-divider" aria-hidden="true">/</span>
+            <span class="brand-sub">CSV Cleaner &amp; Sales Analytics</span>
+          </span>
+        </a>
+        <span id="datasetBadge" class="dataset-pill" title="Active dataset">
+          <span class="status-dot" id="datasetDot"></span>
+          <span id="datasetName">sample-data.csv</span>
+        </span>
+      </div>
+
+      <div class="header-actions">
+        <button type="button" id="btnLoadDemo" class="btn btn-secondary">
+          <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M2.5 8a5.5 5.5 0 0 1 9.36-3.92L13.5 5.5M13.5 2v3.5H10M13.5 8a5.5 5.5 0 0 1-9.36 3.92L2.5 10.5M2.5 14v-3.5H6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span>Load Demo Dataset</span>
+        </button>
+
+        <button type="button" id="btnUploadTrigger" class="btn btn-secondary">
+          <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M8 10.5V3m0 0L5.25 5.75M8 3l2.75 2.75M2.5 10.5v1.75A1.25 1.25 0 0 0 3.75 13.5h8.5a1.25 1.25 0 0 0 1.25-1.25V10.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span>Upload CSV</span>
+        </button>
+        <input type="file" id="csvFileInput" accept=".csv,text/csv" hidden aria-label="Upload CSV file">
+
+        <button type="button" id="btnPrint" class="btn btn-secondary">
+          <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M4.5 6V2.5h7V6M4.5 11.5h-1a1.5 1.5 0 0 1-1.5-1.5V7.5A1.5 1.5 0 0 1 3.5 6h9A1.5 1.5 0 0 1 14 7.5V10a1.5 1.5 0 0 1-1.5 1.5h-1M4.5 9.5h7v4h-7v-4Z" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span>Print Report</span>
+        </button>
+
+        <button type="button" id="btnDownloadCsv" class="btn btn-primary">
+          <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M8 2.5V10m0 0L5.25 7.25M8 10l2.75-2.75M2.5 11v1.25A1.25 1.25 0 0 0 3.75 13.5h8.5a1.25 1.25 0 0 0 1.25-1.25V11" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span>Download Clean CSV</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Print-only Executive Header -->
+  <div class="print-header">
+    <div class="print-brand">
+      <strong>DataPulse Studio</strong> — Executive Sales &amp; Data Quality Report
+    </div>
+    <div class="print-meta" id="printMeta"></div>
+  </div>
+
+  <main class="container main-content">
+    <!-- Toast Notification -->
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+    <!-- Ingestion & Auto-Clean Command Strip -->
+    <section class="command-grid" aria-label="CSV upload and data cleaning controls">
+      <!-- Drag & Drop Zone -->
+      <div id="dropZone" class="card drop-zone" role="button" tabindex="0" aria-label="Drop a CSV file here or press Enter to browse">
+        <div class="drop-zone-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+            <path d="M10 13V4.5m0 0L6.75 7.75M10 4.5l3.25 3.25M3.5 12.75v1.75A1.5 1.5 0 0 0 5 16h10a1.5 1.5 0 0 0 1.5-1.5v-1.75" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <div class="drop-zone-copy">
+          <p class="drop-title">Drop any <code class="inline-code">.csv</code> file here, or <span class="drop-browse">browse</span></p>
+          <p class="drop-hint">Parsed locally with RFC-4180 support. <a href="sample-data.csv" download="sample-data.csv" class="inline-link" id="sampleDownloadLink">Download raw sample CSV</a></p>
+        </div>
+      </div>
+
+      <!-- Auto-Clean Action & Live Data Quality Bar -->
+      <div id="qualityBar" class="card quality-bar" data-state="dirty">
+        <div class="quality-info">
+          <div class="quality-headline-row">
+            <h1 class="quality-title" id="qualityTitle">Data quality issues detected</h1>
+            <span class="health-pill" id="qualityScorePill">58% Health</span>
+          </div>
+          <div class="quality-metrics" id="qualityMetrics">
+            <span class="q-chip q-chip-danger">
+              <strong id="statDirtyRows" class="mono">0</strong> dirty rows
+            </span>
+            <span class="q-chip q-chip-danger">
+              <strong id="statDuplicates" class="mono">0</strong> duplicates
+            </span>
+            <span class="q-chip q-chip-warn">
+              <strong id="statMissing" class="mono">0</strong> missing values
+            </span>
+            <span class="q-chip q-chip-warn">
+              <strong id="statFormatIssues" class="mono">0</strong> format issues
+            </span>
+          </div>
+        </div>
+
+        <div class="quality-actions">
+          <button type="button" id="btnAutoClean" class="btn btn-indigo btn-lg">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path d="M8 1.5 9.6 5.4l4.1.4-3.1 2.7.9 4-3.5-2.1L4.5 12.5l.9-4-3.1-2.7 4.1-.4L8 1.5Z" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"/>
+            </svg>
+            <span>Auto-Clean Data</span>
+          </button>
+          <button type="button" id="btnResetRaw" class="btn btn-outline-subtle btn-lg" hidden>
+            <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path d="M3 6.5h6.5a3.5 3.5 0 1 1 0 7H6M3 6.5l2.75-2.75M3 6.5l2.75 2.75" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span>Reset to Raw</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4 Live KPI Cards -->
+    <section class="kpi-grid" aria-label="Key performance metrics">
+      <article class="card kpi-card">
+        <div class="kpi-top">
+          <span class="kpi-label">Total Revenue</span>
+          <span class="kpi-badge kpi-badge-neutral" id="kpiRevDelta">Raw view</span>
+        </div>
+        <div class="kpi-value mono" id="kpiRevenue">$0.00</div>
+        <p class="kpi-sub" id="kpiRevenueSub">Across all visible rows</p>
+      </article>
+
+      <article class="card kpi-card">
+        <div class="kpi-top">
+          <span class="kpi-label">Total Orders</span>
+          <span class="kpi-badge kpi-badge-neutral" id="kpiOrdersTag">55 rows</span>
+        </div>
+        <div class="kpi-value mono" id="kpiOrders">0</div>
+        <p class="kpi-sub" id="kpiOrdersSub">Active filtered records</p>
+      </article>
+
+      <article class="card kpi-card">
+        <div class="kpi-top">
+          <span class="kpi-label">Average Order Value</span>
+          <span class="kpi-badge kpi-badge-neutral" id="kpiAovTag">AOV</span>
+        </div>
+        <div class="kpi-value mono" id="kpiAov">$0.00</div>
+        <p class="kpi-sub" id="kpiAovSub">Mean revenue per order</p>
+      </article>
+
+      <article class="card kpi-card">
+        <div class="kpi-top">
+          <span class="kpi-label">Data Health Score</span>
+          <span class="kpi-badge" id="kpiHealthBadge">Needs clean</span>
+        </div>
+        <div class="kpi-value mono" id="kpiHealth">0%</div>
+        <div class="health-meter" aria-hidden="true">
+          <div class="health-meter-fill" id="kpiHealthBar" style="width: 0%"></div>
+        </div>
+      </article>
+    </section>
+
+    <!-- Interactive Filter Bar -->
+    <section class="card filter-bar" aria-label="Filter dataset">
+      <div class="filter-controls">
+        <div class="search-field">
+          <svg class="search-icon" width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <circle cx="7.25" cy="7.25" r="4.75" stroke="currentColor" stroke-width="1.4"/>
+            <path d="m10.75 10.75 2.75 2.75" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+          </svg>
+          <input type="search" id="searchInput" class="input-control search-input" placeholder="Search orders, customers, products..." aria-label="Search dataset">
+        </div>
+
+        <div class="select-field">
+          <label for="categoryFilter" class="sr-only">Category</label>
+          <select id="categoryFilter" class="input-control select-control" aria-label="Filter by category">
+            <option value="ALL">All Categories</option>
+          </select>
+        </div>
+
+        <div class="select-field">
+          <label for="regionFilter" class="sr-only">Region</label>
+          <select id="regionFilter" class="input-control select-control" aria-label="Filter by region">
+            <option value="ALL">All Regions</option>
+          </select>
+        </div>
+
+        <label class="toggle-control" for="issuesOnlyToggle">
+          <input type="checkbox" id="issuesOnlyToggle" class="toggle-input">
+          <span class="toggle-track" aria-hidden="true">
+            <span class="toggle-thumb"></span>
+          </span>
+          <span class="toggle-label">Show Issues Only</span>
+          <span class="toggle-count mono" id="issuesToggleCount">0</span>
+        </label>
+      </div>
+
+      <div class="filter-summary">
+        <span id="filterSummaryText" class="summary-text">Showing 0 of 0 rows</span>
+        <button type="button" id="btnClearFilters" class="link-btn" hidden>Clear filters</button>
+      </div>
+    </section>
+
+    <!-- Visual Analytics Grid -->
+    <section class="charts-grid" aria-label="Visual sales analytics">
+      <!-- Monthly Revenue Trend Bar Chart -->
+      <article class="card chart-card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Monthly Revenue Trend</h2>
+            <p class="card-subtitle" id="monthlyChartSub">Aggregated by normalized order month</p>
+          </div>
+          <div class="chart-stat" id="monthlyPeakStat"></div>
+        </div>
+        <div class="chart-stage" id="monthlyChartContainer">
+          <!-- Inline SVG rendered by app.js -->
+          <div class="chart-tooltip" id="monthlyTooltip" role="tooltip" hidden></div>
+        </div>
+      </article>
+
+      <!-- Revenue Breakdown by Category Horizontal Bar Chart -->
+      <article class="card chart-card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Revenue by Category</h2>
+            <p class="card-subtitle" id="categoryChartSub">Share of total visible revenue</p>
+          </div>
+          <div class="chart-stat" id="categoryTopStat"></div>
+        </div>
+        <div class="chart-stage" id="categoryChartContainer">
+          <!-- Inline SVG rendered by app.js -->
+          <div class="chart-tooltip" id="categoryTooltip" role="tooltip" hidden></div>
+        </div>
+      </article>
+    </section>
+
+    <!-- Data Cleaning Audit Panel -->
+    <section class="card audit-panel" aria-label="Data cleaning audit summary">
+      <div class="card-header audit-header">
+        <div>
+          <h2 class="card-title">Data Cleaning Audit</h2>
+          <p class="card-subtitle" id="auditSubtitle">Automated diagnostics ready — click Auto-Clean Data to apply all fixes.</p>
+        </div>
+        <span class="audit-state-pill" id="auditStatePill">Pending cleanup</span>
+      </div>
+
+      <div class="audit-grid" id="auditGrid">
+        <!-- Populated dynamically by app.js -->
+      </div>
+    </section>
+
+    <!-- Interactive Data Preview Table -->
+    <section class="card table-card" aria-label="Interactive dataset preview">
+      <div class="card-header table-header">
+        <div>
+          <h2 class="card-title">Dataset Preview</h2>
+          <p class="card-subtitle" id="tableSubtitle">Click any column header to sort. Highlighted rows contain unresolved data issues.</p>
+        </div>
+        <div class="table-legend" aria-label="Row status legend">
+          <span class="badge badge-clean">Clean</span>
+          <span class="badge badge-duplicate">Duplicate</span>
+          <span class="badge badge-missing">Missing Field</span>
+          <span class="badge badge-format">Format Issue</span>
+        </div>
+      </div>
+
+      <div class="table-scroll" id="tableScroll">
+        <table class="data-table" id="dataTable">
+          <thead id="tableHead"></thead>
+          <tbody id="tableBody"></tbody>
+        </table>
+      </div>
+
+      <div class="table-footer" id="tableFooter">
+        <div class="pagination-info mono" id="paginationInfo">Rows 1–15 of 55</div>
+        <div class="pagination-controls">
+          <label class="rows-per-page">
+            <span>Rows</span>
+            <select id="pageSizeSelect" class="input-control page-size-select" aria-label="Rows per page">
+              <option value="15" selected>15</option>
+              <option value="30">30</option>
+              <option value="100">All</option>
+            </select>
+          </label>
+          <div class="page-buttons">
+            <button type="button" id="btnPrevPage" class="btn btn-secondary btn-sm">Previous</button>
+            <span id="pageIndicator" class="page-indicator mono">1 / 4</span>
+            <button type="button" id="btnNextPage" class="btn btn-secondary btn-sm">Next</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="app-footer">
+    <div class="container footer-inner">
+      <div class="privacy-note">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <rect x="3" y="7" width="10" height="7" rx="1.75" stroke="currentColor" stroke-width="1.35"/>
+          <path d="M5.25 7V5a2.75 2.75 0 0 1 5.5 0v2" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/>
+        </svg>
+        <span>100% browser-based — your CSV never leaves your device.</span>
+      </div>
+      <div class="footer-meta">
+        <span>DataPulse Studio</span>
+        <span class="meta-sep" aria-hidden="true">&bull;</span>
+        <span>Zero-dependency client-side analytics</span>
+      </div>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
